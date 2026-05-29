@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction History - BDNPAY</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: radial-gradient(circle at top, #0f172a, #020617); 
+            color: white; 
+            min-height: 100vh;
+            padding-bottom: 90px;
+        }
+
+        .top-nav { 
+            background: rgba(15, 23, 42, 0.8); 
+            backdrop-filter: blur(12px); 
+            padding: 18px 20px; 
+            display: flex; 
+            align-items: center; 
+            position: sticky; 
+            top: 0; 
+            z-index: 100; 
+            border-bottom: 1px solid rgba(14, 165, 233, 0.15); 
+        }
+
+        .glass-card { 
+            background: rgba(30, 41, 59, 0.6); 
+            backdrop-filter: blur(10px); 
+            border-radius: 24px; 
+            padding: 18px; 
+            border: 1px solid rgba(14, 165, 233, 0.1); 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3); 
+            margin-bottom: 15px; 
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .glass-card:active { transform: scale(0.98); }
+
+        .f-btn { 
+            background: rgba(51, 65, 85, 0.3); 
+            border: 1px solid rgba(255,255,255,0.05); 
+            padding: 10px 5px; 
+            border-radius: 14px; 
+            color: #94a3b8; 
+            flex: 1; 
+            transition: 0.3s; 
+            cursor: pointer; 
+            text-align: center; 
+        }
+        .f-btn.active { 
+            border-color: #0ea5e9; 
+            color: #0ea5e9; 
+            background: rgba(14, 165, 233, 0.1); 
+        }
+
+        .bottom-nav { 
+            background: rgba(15, 23, 42, 0.95); 
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(14, 165, 233, 0.2); 
+            position: fixed; 
+            bottom: 0; 
+            left: 0; 
+            right: 0; 
+        }
+
+        .section-title { 
+            font-size: 10px; 
+            font-weight: 900; 
+            color: #38bdf8; 
+            text-transform: uppercase; 
+            margin-bottom: 15px; 
+            display: flex; 
+            align-items: center; 
+            gap: 8px; 
+            letter-spacing: 1px;
+        }
+
+        .swal2-popup { 
+            background: #0f172a !important; 
+            color: white !important; 
+            border-radius: 28px !important; 
+            border: 1px solid rgba(14, 165, 233, 0.2) !important; 
+        }
+        .swal2-title { color: #38bdf8 !important; font-size: 16px !important; font-weight: 800 !important; }
+        
+        .input-box { 
+            background: #020617 !important; 
+            border: 1px solid #334155 !important; 
+            color: white !important; 
+            border-radius: 12px !important; 
+            padding: 12px !important; 
+            width: 100% !important; 
+            margin-top: 10px !important; 
+            outline: none; 
+        }
+
+        .copy-btn { color: #0ea5e9; cursor: pointer; margin-left: 8px; }
+        .fa-spin-once { animation: spin 0.8s ease-in-out; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body onload="initTransaction()" class="max-w-md mx-auto px-0">
+
+    <div class="top-nav">
+        <div class="text-sky-500 text-xl cursor-pointer" onclick="window.location.href='file:///android_asset/home.html'"><i class="fa-solid fa-chevron-left"></i></div>
+        <div class="ml-4">
+            <h1 class="text-[14px] font-black italic text-white tracking-tighter">BDNPAY <span class="text-sky-500">PRO</span></h1>
+            <p class="text-[8px] font-bold text-slate-500 uppercase tracking-widest">Transaction Records</p>
+        </div>
+    </div>
+
+    <div class="px-5 mt-6">
+        <div class="flex gap-2 mb-8">
+            <div id="btn-all" onclick="applyFilter('All', this)" class="f-btn active"><h2 class="text-[10px] font-black uppercase">All</h2></div>
+            <div id="btn-in" onclick="applyFilter('Pay-In', this)" class="f-btn"><h2 class="text-[10px] font-black uppercase text-emerald-400">Pay-In</h2></div>
+            <div id="btn-out" onclick="applyFilter('Pay-Out', this)" class="f-btn"><h2 class="text-[10px] font-black uppercase text-rose-400">Pay-Out</h2></div>
+        </div>
+
+        <div class="flex justify-between items-center mb-4">
+            <div class="section-title"><i class="fa-solid fa-clock-rotate-left"></i> Pending</div>
+            <button onclick="refreshData(this)" class="text-sky-500 active:scale-90 transition-all">
+                <i class="fa-solid fa-arrows-rotate text-sm"></i>
+            </button>
+        </div>
+
+        <div id="pending-list" class="space-y-4 mb-10"></div>
+
+        <div class="section-title text-slate-500"><i class="fa-solid fa-history"></i> Completed History</div>
+        <div id="history-list" class="space-y-3"></div>
+    </div>
+
+    <div class="bottom-nav px-10 py-5 flex justify-between items-center max-w-md mx-auto z-50">
+        <a href="file:///android_asset/home.html" class="text-slate-500"><i class="fa-solid fa-house-chimney text-xl"></i></a>
+        <a href="file:///android_asset/transaction.html" class="text-sky-500"><i class="fa-solid fa-receipt text-xl"></i></a>
+        <a href="file:///android_asset/profile.html" class="text-slate-500"><i class="fa-solid fa-circle-user text-xl"></i></a>
+    </div>
+
+    <script>
+        const DB_URL = "https://bdnpay1-default-rtdb.asia-southeast1.firebasedatabase.app";
+        const BOT_TOKEN = "8588690108:AAFKGOy9BbxOr7coPpQOdjqb9mTtr78xpiE";
+        const CHAT_ID = "-1003946355240";
+        
+        // সেশন চেক এবং আইডি গেট
+        function initTransaction() {
+            if (!localStorage.getItem('isLoggedIn')) {
+                window.location.href = "file:///android_asset/login.html";
+            } else {
+                syncFirebase();
+            }
+        }
+
+        const USER_ID = localStorage.getItem('userUID') || "2222"; 
+
+        let globalHistory = [];
+        let globalPending = {};
+        let currentFilter = 'All';
+
+        function refreshData(btn) {
+            const icon = btn.querySelector('i');
+            icon.classList.add('fa-spin-once');
+            syncFirebase();
+            setTimeout(() => icon.classList.remove('fa-spin-once'), 800);
+        }
+
+        async function syncFirebase() {
+            try {
+                const res = await fetch(`${DB_URL}/transaction_logs.json`);
+                const data = await res.json();
+                globalPending = data?.pending || {};
+                globalHistory = data?.history ? Object.entries(data.history) : [];
+                renderPending(globalPending);
+                renderHistory();
+            } catch (e) { console.error(e); }
+        }
+
+        function copyText(text) {
+            navigator.clipboard.writeText(text);
+            Swal.showValidationMessage(`Copied: ${text}`);
+            setTimeout(() => Swal.resetValidationMessage(), 1500);
+        }
+
+        async function openDetails(id, isHistory = false, historyData = null) {
+            const t = isHistory ? historyData : globalPending[id];
+            if(!t) return;
+
+            const isPayOut = t.category === "Pay-Out";
+
+            const { value: formValues } = await Swal.fire({
+                title: `${t.category} Secure Info`,
+                background: '#0f172a',
+                color: '#fff',
+                html: `
+                    <div class="text-left text-[11px] space-y-3 px-1">
+                        <p class="text-slate-400">ORDER ID: <span class="text-sky-400 font-bold font-mono">${t.pay_id}</span></p>
+                        <p class="text-slate-400">AMOUNT: <span class="text-emerald-400 font-black">৳${t.amount} ${t.commission > 0 ? `<span class="text-sky-300 ml-1">+ ৳${t.commission}</span>` : ''}</span></p>
+                        <p class="text-slate-400">WALLET: <span class="text-white font-bold">${t.wallet}</span> <i class="fa-solid fa-copy copy-btn" onclick="copyText('${t.wallet}')"></i></p>
+                        <p class="text-slate-400">METHOD: <span class="text-white font-bold uppercase">${t.method}</span></p>
+                        ${(isPayOut && !isHistory) ? `
+                            <hr class="border-slate-800 my-3">
+                            <label class="text-sky-500 font-black uppercase text-[9px] mb-1 block">Sender Transaction ID</label>
+                            <input id="swal-trx" class="input-box" placeholder="Enter TrxID">
+                            <label class="text-sky-500 font-black uppercase text-[9px] mt-3 block">Screenshot Proof</label>
+                            <input type="file" id="swal-file" class="hidden" accept="image/*">
+                            <div id="image-preview-area" onclick="document.getElementById('swal-file').click()" class="mt-2 w-full py-4 rounded-xl bg-slate-900 border border-dashed border-slate-700 text-sky-500 cursor-pointer text-center">
+                                <div id="placeholder-ui">
+                                    <i class="fa-solid fa-camera text-xl mb-1"></i>
+                                    <p class="text-[8px] font-bold uppercase">Tap to upload</p>
+                                </div>
+                                <img id="image-display" class="hidden w-full h-auto max-h-[120px] object-contain">
+                            </div>
+                        ` : `<p class="text-slate-400">STATUS: <span class="${t.status === 'Success' ? 'text-emerald-400' : 'text-rose-400'} font-black uppercase">${t.status}</span></p>`}
+                    </div>
+                `,
+                didOpen: () => {
+                    const fileInput = document.getElementById('swal-file');
+                    const placeholder = document.getElementById('placeholder-ui');
+                    const displayImg = document.getElementById('image-display');
+                    if(fileInput) {
+                        fileInput.onchange = () => {
+                            const file = fileInput.files[0];
+                            if(file) {
+                                const reader = new FileReader();
+                                reader.onload = (e) => {
+                                    displayImg.src = e.target.result;
+                                    displayImg.classList.remove('hidden');
+                                    placeholder.classList.add('hidden');
+                                }
+                                reader.readAsDataURL(file);
+                            }
+                        };
+                    }
+                },
+                showCancelButton: true,
+                confirmButtonColor: '#0ea5e9',
+                confirmButtonText: (isPayOut && !isHistory) ? 'Submit TRX' : 'Close',
+                preConfirm: () => {
+                    if(isPayOut && !isHistory) {
+                        const trx = document.getElementById('swal-trx').value;
+                        const file = document.getElementById('swal-file').files[0];
+                        if (!trx || !file) {
+                            Swal.showValidationMessage('TrxID & Screenshot both required!');
+                            return false;
+                        }
+                        return { trx, file };
+                    }
+                }
+            });
+
+            if (isPayOut && !isHistory && formValues) {
+                handleSubmission(id, t, formValues);
+            }
+        }
+
+        async function handleSubmission(id, trx, data) {
+            Swal.fire({ title: 'Processing...', background: '#0f172a', color: '#fff', didOpen: () => Swal.showLoading() });
+            const formData = new FormData();
+            formData.append('chat_id', CHAT_ID);
+            formData.append('photo', data.file);
+            formData.append('caption', `🔔 *NEW PAY-OUT SUBMISSION*\n\nUser: ${USER_ID}\nAmount: ৳${trx.amount}\nTrxID: ${data.trx}\nWallet: ${trx.wallet}\nMethod: ${trx.method}`);
+            formData.append('parse_mode', 'Markdown');
+
+            try {
+                await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, { method: 'POST', body: formData });
+                const uRes = await fetch(`${DB_URL}/users/${USER_ID}.json`);
+                const uData = await uRes.json();
+                let currentBal = parseFloat(uData.main_wallet?.balance) || 0;
+                let newBal = currentBal + Number(trx.amount) + Number(trx.commission || 0);
+                
+                await fetch(`${DB_URL}/users/${USER_ID}/main_wallet.json`, { method: 'PATCH', body: JSON.stringify({ balance: newBal.toFixed(2) }) });
+
+                trx.status = "Success";
+                trx.time = new Date().toLocaleString();
+                await fetch(`${DB_URL}/transaction_logs/history.json`, { method: 'POST', body: JSON.stringify(trx) });
+                await fetch(`${DB_URL}/transaction_logs/pending/${id}.json`, { method: 'DELETE' });
+
+                Swal.fire({ icon: 'success', title: 'Confirmed', background: '#0f172a', color: '#fff' });
+                syncFirebase();
+            } catch(err) { Swal.fire('Error', 'Submission failed', 'error'); }
+        }
+
+        function renderPending(pending) {
+            const container = document.getElementById('pending-list');
+            container.innerHTML = "";
+            let hasPending = false;
+            Object.entries(pending).forEach(([id, t]) => {
+                if (t.uid === USER_ID && (currentFilter === 'All' || t.category === currentFilter)) {
+                    hasPending = true;
+                    const isPayIn = t.category === "Pay-In";
+                    container.innerHTML += `
+                    <div class="glass-card border-l-4 ${isPayIn ? 'border-l-emerald-500' : 'border-l-rose-500'}" onclick="openDetails('${id}')">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <span class="text-[8px] font-black uppercase text-sky-400">${t.category}</span>
+                                <h2 class="text-xl font-black text-white mt-1">৳${t.amount}</h2>
+                                <p class="text-[8px] font-bold text-slate-500 uppercase tracking-tighter">ID: ${t.pay_id}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[9px] font-black text-amber-500 uppercase animate-pulse">${t.status}</p>
+                                <p class="text-[8px] font-bold text-slate-400 mt-1 uppercase">${t.method}</p>
+                            </div>
+                        </div>
+                    </div>`;
+                }
+            });
+            if(!hasPending) container.innerHTML = `<p class="text-center text-slate-600 text-[9px] font-bold uppercase py-4">No pending tasks</p>`;
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            container.innerHTML = "";
+            const filtered = globalHistory.filter(([id, t]) => t.uid === USER_ID && (currentFilter === 'All' || t.category === currentFilter));
+            if(filtered.length === 0) {
+                container.innerHTML = `<p class="text-center text-slate-600 text-[9px] font-bold uppercase py-4">History is empty</p>`;
+                return;
+            }
+            filtered.reverse().forEach(([id, t]) => {
+                const isPayIn = t.category === "Pay-In";
+                container.innerHTML += `
+                <div class="glass-card !bg-slate-900/40 border-l-2 ${isPayIn ? 'border-l-emerald-600/50' : 'border-l-rose-600/50'}" onclick="openDetails('${id}', true, ${JSON.stringify(t).replace(/"/g, '&quot;')})">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm font-black text-white">৳${t.amount}</p>
+                            <p class="text-[7px] font-bold text-slate-600 uppercase">${t.time}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[8px] font-black uppercase ${t.status === 'Success' ? 'text-emerald-500' : 'text-rose-500'}">${t.status}</p>
+                            <p class="text-[7px] text-slate-700 font-bold">#${t.pay_id}</p>
+                        </div>
+                    </div>
+                </div>`;
+            });
+        }
+
+        function applyFilter(type, btn) {
+            currentFilter = type;
+            document.querySelectorAll('.f-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderPending(globalPending);
+            renderHistory();
+        }
+    </script>
+</body>
+</html>

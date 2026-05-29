@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BDNPAY - Home</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background: radial-gradient(circle at top, #0f172a, #020617); color: white; min-height: 100vh; }
+        .glass-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border-radius: 28px; padding: 20px; border: 1px solid rgba(14, 165, 233, 0.15); box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+        .main-wallet-card { background: linear-gradient(135deg, #0369a1, #1d4ed8); border-radius: 30px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); position: relative; overflow: hidden; }
+        .text-accent { color: #0ea5e9; } 
+        .notice-container { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(14, 165, 233, 0.2); border-radius: 20px; display: flex; align-items: center; padding: 6px; }
+        .notice-tag { background: #0ea5e9; color: #fff; padding: 6px 14px; border-radius: 15px; font-size: 10px; font-weight: 900; }
+        .info-box { background: rgba(15, 23, 42, 0.6); padding: 15px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.05); }
+        .pay-card { background: rgba(30, 41, 59, 0.8); border-radius: 22px; padding: 15px; border-left: 6px solid #0ea5e9; margin-bottom: 12px; }
+        #bottom-nav { background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px); border-top: 1px solid rgba(14, 165, 233, 0.1); }
+        .nav-active { color: #0ea5e9; filter: drop-shadow(0 0 5px rgba(14, 165, 233, 0.5)); }
+        .btn-action-blue { background: #0ea5e9; color: #fff; font-weight: 800; text-transform: uppercase; transition: 0.3s; }
+        .btn-action-blue:active { transform: scale(0.95); }
+        .status-pill { font-size: 8px; padding: 3px 10px; border-radius: 6px; font-weight: 900; text-transform: uppercase; }
+    </style>
+</head>
+<body onload="initApp()" class="pb-28">
+
+    <div class="max-w-md mx-auto px-5 pt-8">
+        
+        <div class="flex justify-between items-center mb-8 px-1">
+            <div>
+                <h1 id="app-name" class="text-2xl font-black italic text-white tracking-tighter uppercase">BDN<span class="text-accent">PAY</span></h1>
+                <div id="sys-status-badge">
+                    <span id="system-status-text" class="px-2 py-0.5 rounded text-[8px] font-black uppercase bg-slate-500/10 text-slate-500">Connecting...</span>
+                </div>
+            </div>
+            <div class="bg-slate-800/50 p-3 rounded-2xl border border-slate-700 transition-all">
+                <i class="fa-solid fa-bell text-accent"></i>
+            </div>
+        </div>
+
+        <div id="notice-system-box" class="notice-container mb-6 hidden">
+            <div class="notice-tag"><i class="fa-solid fa-bullhorn mr-1"></i></div>
+            <div class="flex-1 overflow-hidden ml-3">
+                <marquee id="scrolling-notice" class="text-[11px] font-bold text-accent" scrollamount="4">Syncing notice...</marquee>
+            </div>
+        </div>
+
+        <div class="main-wallet-card p-6 mb-6">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-[10px] font-bold text-white/70 uppercase tracking-widest">Main Wallet</p>
+                    <h2 id="balance-text" class="text-3xl font-black mt-1 tracking-tight">৳ ••••••</h2>
+                    <button id="toggle-btn" onclick="toggleBalance()" class="mt-4 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-xl text-[9px] font-black uppercase border border-white/20 active:scale-95 transition-all">Show Balance</button>
+                </div>
+                <div class="text-right border-l border-white/10 pl-4">
+                    <p id="agent-id-display" class="text-[11px] font-black italic text-white/90">ID: ---</p>
+                    <div id="wallet-type-display" class="text-[9px] font-black uppercase opacity-80 mt-1">---</div>
+                    <p id="limit-text" class="text-[9px] font-bold mt-4 text-white/40">Limit: ৳ 0</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="topup-container" class="mb-6 hidden">
+            <div class="glass-card flex justify-between items-center py-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-sky-600 text-white p-3 rounded-xl"><i class="fa-solid fa-plus"></i></div>
+                    <div>
+                        <h4 id="recharge-title" class="text-xs font-black uppercase">Recharge</h4>
+                        <p id="recharge-sub" class="text-[8px] font-bold text-slate-500 uppercase tracking-widest">Add money to wallet</p>
+                    </div>
+                </div>
+                <button onclick="openTopupModal()" class="btn-action-blue px-4 py-2 rounded-xl text-[9px]">Open</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="info-box">
+                <p class="text-[8px] font-bold text-slate-500 uppercase mb-1">Wallet Number</p>
+                <p id="wallet-num" class="text-[12px] font-black text-accent italic">---</p>
+            </div>
+            <div class="info-box">
+                <p class="text-[8px] font-bold text-slate-500 uppercase mb-1">Commission</p>
+                <p id="commission-text" class="text-[12px] font-black text-emerald-500">৳ 0.00</p>
+            </div>
+            <div class="info-box">
+                <p class="text-[8px] font-bold text-slate-500 uppercase mb-1">Wallet Status</p>
+                <p id="wallets-status" class="text-[11px] font-black uppercase italic">---</p>
+            </div>
+            <div class="info-box">
+                <p class="text-[8px] font-bold text-slate-500 uppercase mb-1">User Level</p>
+                <p id="user-level" class="text-[11px] font-black text-white uppercase italic">---</p>
+            </div>
+        </div>
+
+        <div class="glass-card flex justify-between mb-8">
+            <div id="today-in-box" class="text-center w-1/2 border-r border-white/5">
+                <p class="text-[7px] font-bold text-slate-500 uppercase">Today In</p>
+                <p id="today-in" class="text-xs font-black text-emerald-500">৳ 0.00</p>
+                <span id="cash-in-status" class="status-pill bg-emerald-500/10 text-emerald-500 mt-1 inline-block hidden">LIVE</span>
+            </div>
+            <div id="today-out-box" class="text-center w-1/2">
+                <p class="text-[7px] font-bold text-slate-500 uppercase">Today Out</p>
+                <p id="today-out" class="text-xs font-black text-rose-500">৳ 0.00</p>
+                <span id="cash-out-status" class="status-pill bg-rose-500/10 text-rose-500 mt-1 inline-block hidden">LIVE</span>
+            </div>
+        </div>
+
+        <div class="space-y-3 mb-10">
+            <div class="flex justify-between items-center px-2">
+                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Upcoming Transaction</h3>
+                <span id="task-count" class="bg-sky-600 text-white text-[9px] px-2 py-0.5 rounded font-bold">0</span>
+            </div>
+            <div id="protocol-container" class="space-y-3 pb-4"></div>
+        </div>
+
+        <div id="bottom-nav" class="fixed bottom-0 left-0 right-0 px-10 py-5 flex justify-between items-center max-w-md mx-auto z-50 rounded-t-[35px]">
+            <a href="file:///android_asset/home.html" class="nav-active text-2xl"><i class="fa-solid fa-house-chimney"></i></a>
+            <a href="file:///android_asset/transaction.html" class="text-slate-600 text-2xl"><i class="fa-solid fa-receipt"></i></a>
+            <a href="file:///android_asset/profile.html" class="text-slate-600 text-2xl"><i class="fa-solid fa-circle-user"></i></a>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            databaseURL: "https://bdnpay1-default-rtdb.asia-southeast1.firebasedatabase.app"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        const USER_ID = localStorage.getItem("userUID") || "2222"; 
+
+        let isVisible = false;
+        let userData = {};
+
+        function initApp() {
+            if (!localStorage.getItem("userUID") && USER_ID === "2222") {
+            }
+            checkSecurity();
+            syncUserData();
+            syncTransactions();
+        }
+
+        function checkSecurity() {
+            database.ref(`users/${USER_ID}/badges/system_status`).on('value', (snapshot) => {
+                const status = snapshot.val();
+                const badge = document.getElementById('system-status-text');
+                if (status === 'Inactive') {
+                    badge.innerText = "System Inactive";
+                    badge.className = "px-2 py-0.5 rounded text-[8px] font-black uppercase bg-rose-500/10 text-rose-500";
+                    Swal.fire({ title: 'System Offline', text: 'অ্যাডমিন থেকে সিস্টেম বন্ধ রাখা হয়েছে।', icon: 'error', showConfirmButton: false, allowOutsideClick: false });
+                } else {
+                    badge.innerText = "System Active";
+                    badge.className = "px-2 py-0.5 rounded text-[8px] font-black uppercase bg-emerald-500/10 text-emerald-500";
+                }
+            });
+        }
+
+        function syncUserData() {
+            database.ref(`users/${USER_ID}`).on('value', (snapshot) => {
+                userData = snapshot.val();
+                if (!userData) return;
+
+                document.getElementById('app-name').innerHTML = `BDN<span class="text-accent">${userData.admin_controls?.app_config?.name?.replace('BDN','') || 'PAY'}</span>`;
+                document.getElementById('agent-id-display').innerText = `ID: ${userData.auth?.agent_id || '---'}`;
+                document.getElementById('wallet-type-display').innerText = userData.auth?.user_type_name || '---';
+                document.getElementById('limit-text').innerText = `Limit: ৳ ${userData.main_wallet?.limit || '0'}`;
+                document.getElementById('wallet-num').innerText = userData.auth?.wallet_number || '---';
+                document.getElementById('commission-text').innerText = `৳ ${userData.commission_card?.amount || '0.00'}`;
+                document.getElementById('user-level').innerText = userData.auth?.user_level || '---';
+                
+                const wStatus = userData.active_wallet_box?.wallets_status || 'Inactive';
+                const wStatusEl = document.getElementById('wallets-status');
+                wStatusEl.innerText = wStatus;
+                wStatusEl.className = `text-[11px] font-black uppercase italic ${wStatus === 'Active' ? 'text-emerald-500' : 'text-rose-500'}`;
+
+                updateBalanceUI();
+
+                const noticeBox = document.getElementById('notice-system-box');
+                if (userData.admin_controls?.notice_system?.active) {
+                    noticeBox.classList.remove('hidden');
+                    document.getElementById('scrolling-notice').innerText = userData.admin_controls.notice_system.text;
+                } else {
+                    noticeBox.classList.add('hidden');
+                }
+
+                const topupBox = document.getElementById('topup-container');
+                if (userData.admin_controls?.topup_system?.active) {
+                    topupBox.classList.remove('hidden');
+                } else {
+                    topupBox.classList.add('hidden');
+                }
+
+                document.getElementById('today-in').innerText = `৳ ${userData.transactions?.today_in || '0.00'}`;
+                document.getElementById('today-out').innerText = `৳ ${userData.transactions?.today_out || '0.00'}`;
+                document.getElementById('cash-in-status').classList.toggle('hidden', !userData.transactions?.cin_active);
+                document.getElementById('cash-out-status').classList.toggle('hidden', !userData.transactions?.cout_active);
+            });
+        }
+
+        function syncTransactions() {
+            database.ref('transaction_logs/pending').on('value', (snapshot) => {
+                const logs = snapshot.val();
+                const container = document.getElementById('protocol-container');
+                const countBadge = document.getElementById('task-count');
+                let html = "";
+                let count = 0;
+
+                if (logs) {
+                    Object.keys(logs).forEach(key => {
+                        const trx = logs[key];
+                        if (trx.uid === USER_ID) {
+                            count++;
+                            html += `
+                            <div class="pay-card">
+                                <div class="flex justify-between items-center">
+                                    <div>
+                                        <span class="bg-slate-900 text-sky-500 text-[8px] font-black px-2 py-0.5 rounded-full uppercase italic">${trx.status}</span>
+                                        <h1 class="text-xl font-black text-white mt-1">৳ ${trx.amount}</h1>
+                                    </div>
+                                    <button class="btn-action-blue px-4 py-1.5 rounded-xl font-black text-[9px]">Confirm</button>
+                                </div>
+                            </div>`;
+                        }
+                    });
+                }
+                
+                countBadge.innerText = count;
+                container.innerHTML = count > 0 ? html : '<p class="text-center py-4 text-[10px] opacity-30 uppercase font-bold">No Records</p>';
+            });
+        }
+
+        function toggleBalance() {
+            isVisible = !isVisible;
+            updateBalanceUI();
+        }
+
+        function updateBalanceUI() {
+            const balanceText = document.getElementById('balance-text');
+            const btn = document.getElementById('toggle-btn');
+            if (isVisible) {
+                balanceText.innerText = `৳ ${userData.main_wallet?.balance || '0.00'}`;
+                btn.innerText = "Hide Balance";
+            } else {
+                balanceText.innerText = "৳ ••••••";
+                btn.innerText = "Show Balance";
+            }
+        }
+
+        async function openTopupModal() {
+            const { value: formValues } = await Swal.fire({
+                background: '#0f172a', color: '#fff',
+                title: 'Recharge',
+                html: `
+                    <input id="swal-amount" type="number" placeholder="Amount" class="swal2-input bg-slate-900 border-slate-700 text-white text-sm">
+                    <input id="swal-trxid" type="text" placeholder="Transaction ID" class="swal2-input bg-slate-900 border-slate-700 text-white text-sm">
+                `,
+                confirmButtonText: 'Submit',
+                confirmButtonColor: '#0ea5e9',
+                preConfirm: () => {
+                    return {
+                        amount: document.getElementById('swal-amount').value,
+                        trxid: document.getElementById('swal-trxid').value
+                    }
+                }
+            });
+
+            if (formValues && formValues.amount && formValues.trxid) {
+                database.ref(`topup_requests/${USER_ID}/last_request`).set({
+                    ...formValues,
+                    status: "Pending",
+                    time: new Date().toLocaleString()
+                }).then(() => {
+                    Swal.fire({ icon: 'success', title: 'Requested', background: '#0f172a', color: '#fff' });
+                });
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Access - BDNPAY</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at center, #075985 0%, #0c4a6e 40%, #082f49 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            margin: 0;
+        }
+
+        .premium-card { 
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            border-radius: 48px;
+            box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.6);
+            position: relative;
+        }
+
+        .input-box {
+            background: rgba(12, 74, 110, 0.3);
+            border: 1px solid rgba(56, 189, 248, 0.1);
+            transition: all 0.4s ease;
+        }
+
+        .input-box:focus {
+            background: rgba(12, 74, 110, 0.5);
+            border-color: #0ea5e9;
+            box-shadow: 0 0 25px rgba(14, 165, 233, 0.2);
+        }
+
+        .btn-water {
+            background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%);
+            color: #ffffff;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-weight: 800;
+        }
+
+        .btn-water:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .brand-logo {
+            font-size: 42px;
+            font-weight: 900;
+            background: linear-gradient(to bottom, #f0f9ff 20%, #7dd3fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        .link-indicator {
+            width: 6px; height: 6px; background-color: #38bdf8;
+            border-radius: 50%;
+            box-shadow: 0 0 12px #38bdf8;
+        }
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="max-w-md w-full">
+        <div class="premium-card p-12">
+            
+            <div class="text-center mb-10">
+                <h1 class="brand-logo">BDNPAY</h1>
+                <div class="flex items-center justify-center gap-2 mt-2">
+                    <div id="status-pulse" class="link-indicator animate-pulse bg-green-400 shadow-[0_0_12px_#4ade80]"></div>
+                    <span class="text-[9px] font-bold text-sky-300 uppercase tracking-[0.4em]">Secure Protocol Ready</span>
+                </div>
+            </div>
+
+            <div class="space-y-8">
+                <div class="relative">
+                    <label class="text-[10px] font-bold text-sky-200/60 uppercase tracking-widest ml-1">Identity (Unique ID)</label>
+                    <input type="text" id="login-id" placeholder="e.g. User_22" 
+                        class="w-full mt-2 px-6 py-5 input-box rounded-3xl focus:outline-none text-white font-semibold placeholder:text-sky-900">
+                </div>
+
+                <div class="relative">
+                    <label class="text-[10px] font-bold text-sky-200/60 uppercase tracking-widest ml-1">Access Cipher</label>
+                    <input type="password" id="login-password" placeholder="••••••••" 
+                        class="w-full mt-2 px-6 py-5 input-box rounded-3xl focus:outline-none text-white font-semibold placeholder:text-sky-900">
+                </div>
+
+                <button id="btn-login" class="btn-water w-full py-5 rounded-3xl text-xs uppercase tracking-[0.3em] mt-2">
+                    Initialize Login
+                </button>
+
+                <div class="flex justify-center mt-4">
+                    <a href="https://t.me/BDN_Joyse" target="_blank" class="text-[9px] font-bold text-sky-400 hover:text-sky-200 uppercase tracking-widest transition-all">Support Gateway</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const FB_URL = "https://bdnpay1-default-rtdb.asia-southeast1.firebasedatabase.app/users.json";
+
+    // সেশন চেক - সরাসরি হোমে যাওয়ার পাথ ফিক্স করা হয়েছে
+    if (localStorage.getItem('isLoggedIn') === 'true') {
+        window.location.href = "file:///android_asset/home.html";
+    }
+
+    document.getElementById('btn-login').onclick = async function() {
+        const userIdInput = document.getElementById('login-id').value.trim();
+        const passwordInput = document.getElementById('login-password').value.trim();
+        
+        if (!userIdInput || !passwordInput) {
+            Swal.fire({ 
+                icon: 'warning', 
+                title: 'Empty fields', 
+                text: 'Credentials required.', 
+                background: '#082f49', 
+                color: '#fff',
+                confirmButtonColor: '#0ea5e9'
+            });
+            return;
+        }
+
+        const btn = this;
+        btn.disabled = true;
+        btn.innerText = "AUTHENTICATING...";
+
+        try {
+            const res = await fetch(FB_URL);
+            const users = await res.json();
+            
+            let validUserKey = null;
+
+            if (users) {
+                // ১. সরাসরি ইউজার আইডি (Key) দিয়ে চেক
+                if (users[userIdInput] && users[userIdInput].auth && users[userIdInput].auth.password === passwordInput) {
+                    validUserKey = userIdInput;
+                } 
+                // ২. যদি আইডি না মিলে, তবে লুপ চালিয়ে agent_id চেক
+                else {
+                    for (let key in users) {
+                        if (users[key].auth && users[key].auth.agent_id === userIdInput && users[key].auth.password === passwordInput) {
+                            validUserKey = key;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (validUserKey) {
+                // সেশন ডেটা সেভ করা হচ্ছে
+                localStorage.setItem('userUID', validUserKey); // ট্রানজেকশন পেজের জন্য
+                localStorage.setItem('currentUser', validUserKey); // প্রোফাইল পেজের জন্য
+                localStorage.setItem('isLoggedIn', 'true');
+
+                Swal.fire({ 
+                    title: 'Access Granted', 
+                    text: 'Security clearance verified.', 
+                    icon: 'success', 
+                    timer: 1500, 
+                    showConfirmButton: false,
+                    background: '#082f49',
+                    color: '#fff'
+                }).then(() => {
+                    // সফল লগইনে হোমে রিডাইরেক্ট
+                    window.location.href = "file:///android_asset/home.html";
+                });
+            } else {
+                Swal.fire({ 
+                    icon: 'error', 
+                    title: 'Access Denied', 
+                    text: 'Invalid ID or Password', 
+                    background: '#082f49', 
+                    color: '#fff',
+                    confirmButtonColor: '#0ea5e9'
+                });
+                btn.disabled = false;
+                btn.innerText = "INITIALIZE LOGIN";
+            }
+        } catch (e) {
+            console.error(e);
+            Swal.fire({ 
+                icon: 'error', 
+                title: 'Gateway Error', 
+                text: 'Could not connect to secure server.', 
+                background: '#082f49', 
+                color: '#fff',
+                confirmButtonColor: '#0ea5e9'
+            });
+            btn.disabled = false;
+            btn.innerText = "INITIALIZE LOGIN";
+        }
+    };
+</script>
+
+</body>
+</html>
